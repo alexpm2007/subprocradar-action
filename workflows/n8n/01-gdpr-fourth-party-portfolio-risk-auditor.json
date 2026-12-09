@@ -1,0 +1,561 @@
+{
+  "name": "SubprocRadar: GDPR 4th-Party Portfolio Risk Auditor (RoPA + Shadow AI + Slack/Gmail)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## GDPR 4th-Party Portfolio Risk Auditor (RoPA + Shadow AI)\n\nAudits your SaaS vendor portfolio stored in **Google Sheets** against **SubprocRadar's verified GDPR Art. 28 index (539+ companies)** to surface:\n- **Shadow AI exposure** (OpenAI, Anthropic, Vertex AI, Groq, Mistral, Cohere, etc.)\n- **US-Only data transfer risk** vs. EU-capable subprocessors\n- **4th-party cloud concentration** (AWS, GCP, Azure, Cloudflare)\n\n### Setup Steps\n1. **Google Sheets OAuth2:** Select your spreadsheet in both Sheets nodes:\n   - Input tab `Vendors` columns: `domain` (required), `owner`, `tier`\n   - Output tab `RoPA_Audit` header row (16 columns): `domain`, `company_name`, `vendor_owner`, `business_tier`, `audit_status`, `vendor_count`, `has_shadow_ai`, `ai_vendors`, `primary_cloud`, `us_only_count`, `eu_capable_count`, `eu_capable_ratio`, `risk_score`, `risk_tier`, `evidence_url`, `audited_at`\n2. **SubprocRadar MCP API:** Works out of the box with zero API key (`get_company_backend_stack` is public).\n3. **Slack OAuth2 & Gmail OAuth2:** Connect credentials, pick your Slack channel ID, and set your DPO recipient email.\n4. Click **Test workflow** or activate the **Weekly Compliance Schedule** (Mondays 07:00 UTC).",
+        "height": 800,
+        "width": 500,
+        "color": 7
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0001",
+      "name": "Sticky Note — Overview & Compliance Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -540,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Portfolio Intake (Google Sheets)\nReads vendor domains from your `Vendors` tab, strips protocols/paths, and deduplicates rows before looping.",
+        "height": 600,
+        "width": 780,
+        "color": 4
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0002",
+      "name": "Sticky Note — 1. Portfolio Intake",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. SubprocRadar MCP Query & Fault-Tolerant Merge\nIterates 1 vendor at a time via `Split In Batches` (`batchSize: 1`, no API key required). Network or JSON-RPC errors route via `continueErrorOutput` and unify cleanly through `Merge` before writing back.",
+        "height": 680,
+        "width": 1120,
+        "color": 5
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0003",
+      "name": "Sticky Note — 2. SubprocRadar API & Error Branch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        820,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. RoPA Matrix Writeback\nUpserts each vendor row into `RoPA_Audit` matching on `domain` (pre-create the 16 header columns listed in Overview).",
+        "height": 540,
+        "width": 360,
+        "color": 3
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0004",
+      "name": "Sticky Note — 3. RoPA Sheet Sync",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Executive DPO & SecOps Alerting\nAggregates cloud concentration and Shadow AI metrics across all audited rows, routing High-Risk or Shadow AI findings to Slack + Gmail, or posting a clean digest.",
+        "height": 820,
+        "width": 920,
+        "color": 6
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0005",
+      "name": "Sticky Note — 4. Executive Alerts",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2380,
+        120
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0010",
+      "name": "Manual Audit Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        60,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0011",
+      "name": "Weekly Compliance Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        60,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Vendors",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0012",
+      "name": "Read Vendor Portfolio (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        320,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all();\nconst seen = new Set();\nconst cleaned = [];\n\nfor (const item of rows) {\n  const raw = String(item.json.domain || item.json.Domain || item.json.url || '').trim().toLowerCase();\n  if (!raw) continue;\n  const domain = raw.replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0].trim();\n  if (!domain || !domain.includes('.') || seen.has(domain)) continue;\n  seen.add(domain);\n  cleaned.push({\n    json: {\n      domain,\n      vendor_owner: item.json.owner || item.json.Owner || 'Unassigned',\n      business_tier: item.json.tier || item.json.Tier || 'Standard'\n    }\n  });\n}\n\nreturn cleaned;"
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0013",
+      "name": "Normalize & Deduplicate Domains",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        580,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0014",
+      "name": "Split Vendors In Batches",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        880,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://subproc-radar.pages.dev/mcp",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_company_backend_stack', arguments: { company: $json.domain } } }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0015",
+      "name": "Query SubprocRadar API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueErrorOutput",
+      "position": [
+        1140,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const batchItems = $('Split Vendors In Batches').all().map((i) => i.json);\nconst batchByDomain = new Map(batchItems.map((b) => [String(b.domain || '').toLowerCase(), b]));\nconst items = $input.all();\nconst auditedAt = new Date().toISOString();\nconst results = [];\n\nconst resolveMeta = (item, idx, parsed) => {\n  const pairedIdx = typeof item.pairedItem === 'object' && item.pairedItem !== null ? item.pairedItem.item : undefined;\n  if (typeof pairedIdx === 'number' && batchItems[pairedIdx]) return batchItems[pairedIdx];\n  const candidate = String(parsed?.company?.domain || parsed?.query || '').trim().toLowerCase();\n  if (candidate && batchByDomain.has(candidate)) return batchByDomain.get(candidate);\n  return batchItems[idx] || batchItems[0] || { domain: candidate || 'unknown', vendor_owner: 'Unassigned', business_tier: 'Standard' };\n};\n\nfor (let idx = 0; idx < items.length; idx++) {\n  const item = items[idx];\n  const payload = item.json || {};\n\n  if (payload.error) {\n    const meta = resolveMeta(item, idx, null);\n    const rpcMsg = payload.error?.message || JSON.stringify(payload.error);\n    results.push({\n      json: {\n        domain: meta.domain,\n        company_name: meta.domain,\n        vendor_owner: meta.vendor_owner || 'Unassigned',\n        business_tier: meta.business_tier || 'Standard',\n        audit_status: `error: ${String(rpcMsg).slice(0, 120)}`,\n        vendor_count: 0,\n        has_shadow_ai: false,\n        ai_vendors: '',\n        primary_cloud: 'Error',\n        us_only_count: 0,\n        eu_capable_count: 0,\n        eu_capable_ratio: 0,\n        risk_score: 0,\n        risk_tier: 'ERROR',\n        evidence_url: '',\n        audited_at: auditedAt\n      }\n    });\n    continue;\n  }\n\n  const rawText = payload?.result?.content?.[0]?.text;\n  let parsed = null;\n  let parseError = '';\n  if (typeof rawText === 'string' && rawText.trim().length > 0) {\n    try {\n      parsed = JSON.parse(rawText);\n    } catch (err) {\n      parseError = err.message || 'Invalid JSON response';\n    }\n  } else {\n    parseError = 'Empty MCP response content';\n  }\n\n  const inputMeta = resolveMeta(item, idx, parsed);\n  const domain = inputMeta.domain;\n\n  if (parseError || !parsed || typeof parsed !== 'object') {\n    results.push({\n      json: {\n        domain,\n        company_name: domain,\n        vendor_owner: inputMeta.vendor_owner || 'Unassigned',\n        business_tier: inputMeta.business_tier || 'Standard',\n        audit_status: `error: ${String(parseError).slice(0, 120)}`,\n        vendor_count: 0,\n        has_shadow_ai: false,\n        ai_vendors: '',\n        primary_cloud: 'Error',\n        us_only_count: 0,\n        eu_capable_count: 0,\n        eu_capable_ratio: 0,\n        risk_score: 0,\n        risk_tier: 'ERROR',\n        evidence_url: '',\n        audited_at: auditedAt\n      }\n    });\n    continue;\n  }\n\n  if (!parsed.found) {\n    results.push({\n      json: {\n        domain,\n        company_name: domain,\n        vendor_owner: inputMeta.vendor_owner || 'Unassigned',\n        business_tier: inputMeta.business_tier || 'Standard',\n        audit_status: 'not_indexed',\n        vendor_count: 0,\n        has_shadow_ai: false,\n        ai_vendors: '',\n        primary_cloud: 'Unknown',\n        us_only_count: 0,\n        eu_capable_count: 0,\n        eu_capable_ratio: 0,\n        risk_score: 25,\n        risk_tier: 'UNVERIFIED',\n        evidence_url: `https://subproc-radar.pages.dev/check/?domains=${encodeURIComponent(domain)}`,\n        audited_at: auditedAt\n      }\n    });\n    continue;\n  }\n\n  const subs = Array.isArray(parsed.subprocessors) ? parsed.subprocessors : [];\n  const aiVendors = [...new Set(subs.filter((s) => s.normalized_category === 'ai_ml').map((s) => s.vendor_name || s.raw_name).filter(Boolean))];\n  const cloudVendors = subs.filter((s) => s.normalized_category === 'cloud_infra').map((s) => s.vendor_name || s.raw_name).filter(Boolean);\n  const cloudFreq = new Map();\n  for (const c of cloudVendors) cloudFreq.set(c, (cloudFreq.get(c) || 0) + 1);\n  const primaryCloud = [...cloudFreq.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 'Multi/Other';\n\n  const usOnlyCount = subs.filter((s) => {\n    const r = String(s.region_group || '').trim().toUpperCase();\n    return r === 'US' || r === 'US_ONLY';\n  }).length;\n  const euCapableCount = subs.filter((s) => {\n    const r = String(s.region_group || '').trim().toUpperCase();\n    return r === 'EU' || r === 'GLOBAL' || r === 'US_EU' || r === 'EU_US' || r === 'UK_EU';\n  }).length;\n  const euCapableRatio = subs.length > 0 ? Number((euCapableCount / subs.length).toFixed(2)) : 0;\n  const hasShadowAi = aiVendors.length > 0;\n\n  let riskScore = 10;\n  if (hasShadowAi) riskScore += 35;\n  if (usOnlyCount >= 5) riskScore += 30;\n  else if (usOnlyCount > 0) riskScore += 15;\n  if (subs.length >= 25) riskScore += 15;\n  if (euCapableRatio < 0.5 && subs.length > 0) riskScore += 10;\n  riskScore = Math.min(100, riskScore);\n\n  const riskTier = riskScore >= 65 ? 'HIGH' : riskScore >= 35 ? 'MEDIUM' : 'LOW';\n\n  results.push({\n    json: {\n      domain,\n      company_name: parsed.company?.name || domain,\n      vendor_owner: inputMeta.vendor_owner || 'Unassigned',\n      business_tier: inputMeta.business_tier || 'Standard',\n      audit_status: 'verified',\n      vendor_count: subs.length,\n      has_shadow_ai: hasShadowAi,\n      ai_vendors: aiVendors.join(', '),\n      primary_cloud: primaryCloud,\n      us_only_count: usOnlyCount,\n      eu_capable_count: euCapableCount,\n      eu_capable_ratio: euCapableRatio,\n      risk_score: riskScore,\n      risk_tier: riskTier,\n      evidence_url: parsed.company?.subprocessor_url || `https://subproc-radar.pages.dev/companies/${parsed.company?.slug || ''}/`,\n      audited_at: auditedAt\n    }\n  });\n}\n\nreturn results;"
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0016",
+      "name": "Score Vendor Risk (Shadow AI & US-Only)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const batchItems = $('Split Vendors In Batches').all().map((i) => i.json);\nconst items = $input.all();\nconst auditedAt = new Date().toISOString();\n\nreturn items.map((item, idx) => {\n  const payload = item.json || {};\n  const pairedIdx = typeof item.pairedItem === 'object' && item.pairedItem !== null ? item.pairedItem.item : undefined;\n  const meta = (typeof pairedIdx === 'number' && batchItems[pairedIdx])\n    ? batchItems[pairedIdx]\n    : (batchItems[idx] || batchItems[0] || {});\n  const domain = payload.domain || meta.domain || 'unknown';\n  const errMsg = payload.error?.message || payload.message || 'HTTP request failed';\n  return {\n    json: {\n      domain,\n      company_name: domain,\n      vendor_owner: payload.vendor_owner || meta.vendor_owner || 'Unassigned',\n      business_tier: payload.business_tier || meta.business_tier || 'Standard',\n      audit_status: `error: ${String(errMsg).slice(0, 120)}`,\n      vendor_count: 0,\n      has_shadow_ai: false,\n      ai_vendors: '',\n      primary_cloud: 'Error',\n      us_only_count: 0,\n      eu_capable_count: 0,\n      eu_capable_ratio: 0,\n      risk_score: 0,\n      risk_tier: 'ERROR',\n      evidence_url: '',\n      audited_at: auditedAt\n    }\n  };\n});"
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0017",
+      "name": "Format Audit Error Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        580
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0024",
+      "name": "Merge Audited & Error Rows",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1700,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "RoPA_Audit",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "domain"
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0018",
+      "name": "Write RoPA Matrix Row (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2100,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const toBool = (v) => v === true || String(v ?? '').trim().toLowerCase() === 'true';\nconst toNum = (v) => {\n  const n = Number(v);\n  return Number.isFinite(n) ? n : 0;\n};\n\nconst items = $input.all().map((i) => i.json || {});\nconst total = items.length;\nconst verified = items.filter((r) => String(r.audit_status || '').trim().toLowerCase() === 'verified');\nconst shadowAi = verified.filter((r) => toBool(r.has_shadow_ai));\nconst highRisk = verified.filter((r) => String(r.risk_tier || '').trim().toUpperCase() === 'HIGH');\nconst usExposed = verified.filter((r) => toNum(r.us_only_count) > 0);\nconst errors = items.filter((r) => String(r.audit_status || '').trim().toLowerCase().startsWith('error'));\n\nconst cloudCounts = new Map();\nfor (const r of verified) {\n  const cloud = String(r.primary_cloud || 'Multi/Other').trim() || 'Multi/Other';\n  cloudCounts.set(cloud, (cloudCounts.get(cloud) || 0) + 1);\n}\nconst topClouds = [...cloudCounts.entries()]\n  .sort((a, b) => b[1] - a[1])\n  .slice(0, 4)\n  .map(([name, count]) => `${name}: ${count} (${verified.length ? Math.round((count / verified.length) * 100) : 0}%)`);\n\nconst highRiskLines = highRisk.slice(0, 10).map((r) =>\n  `- *${r.company_name}* (${r.domain}) | Score ${toNum(r.risk_score)} | AI: ${r.ai_vendors || 'None'} | US-Only: ${toNum(r.us_only_count)}`\n);\n\nconst slackSummary = [\n  '*SubprocRadar Weekly GDPR 4th-Party Portfolio Audit*',\n  `Audited: *${total}* vendors (${verified.length} verified, ${errors.length} errors)`,\n  `Shadow AI detected: *${shadowAi.length}* | High Risk: *${highRisk.length}* | US-Only Exposure: *${usExposed.length}*`,\n  `Cloud Concentration: ${topClouds.join(' · ') || 'N/A'}`,\n  highRiskLines.length ? `\\n*Top High-Risk Vendors:*\\n${highRiskLines.join('\\n')}` : '\\nAll audited vendors are within LOW/MEDIUM risk thresholds.'\n].join('\\n');\n\nconst emailHtml = `<h2>SubprocRadar GDPR Art. 28 / DORA Portfolio Audit</h2>` +\n  `<p><strong>Audited:</strong> ${total} vendors (${verified.length} verified, ${errors.length} errors)</p>` +\n  `<ul>` +\n  `<li><strong>Shadow AI Vendors:</strong> ${shadowAi.length}</li>` +\n  `<li><strong>High-Risk Vendors:</strong> ${highRisk.length}</li>` +\n  `<li><strong>US-Only Subprocessor Exposure:</strong> ${usExposed.length}</li>` +\n  `<li><strong>Cloud Concentration:</strong> ${topClouds.join(', ') || 'N/A'}</li>` +\n  `</ul>` +\n  (highRisk.length ? `<h3>High-Risk Findings</h3><ul>${highRisk.slice(0, 15).map((r) => `<li><strong>${r.company_name}</strong> (${r.domain}) — Score ${toNum(r.risk_score)}, AI: ${r.ai_vendors || 'None'}, US-Only: ${toNum(r.us_only_count)}</li>`).join('')}</ul>` : '');\n\nreturn [{\n  json: {\n    audited_at: new Date().toISOString(),\n    total_vendors: total,\n    verified_count: verified.length,\n    shadow_ai_count: shadowAi.length,\n    high_risk_count: highRisk.length,\n    us_exposed_count: usExposed.length,\n    error_count: errors.length,\n    top_clouds: topClouds,\n    slack_summary: slackSummary,\n    email_subject: `[SubprocRadar] GDPR 4th-Party Audit: ${highRisk.length} High-Risk / ${shadowAi.length} Shadow AI`,\n    email_html: emailHtml\n  }\n}];"
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0019",
+      "name": "Aggregate Portfolio Risk Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2460,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b7c2d1e0-4a15-4f28-9c31-0e8a1b2c0001",
+              "leftValue": "={{ $json.high_risk_count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "b7c2d1e0-4a15-4f28-9c31-0e8a1b2c0002",
+              "leftValue": "={{ $json.shadow_ai_count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "or"
+        }
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0020",
+      "name": "High Risk or Shadow AI Detected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2740,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "",
+          "mode": "id"
+        },
+        "text": "={{ $json.slack_summary }}",
+        "otherOptions": {}
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0021",
+      "name": "Post Executive Risk Alert (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        3060,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "",
+        "subject": "={{ $json.email_subject }}",
+        "emailType": "html",
+        "message": "={{ $json.email_html }}",
+        "options": {}
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0022",
+      "name": "Email DPO Compliance Brief (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3060,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "",
+          "mode": "id"
+        },
+        "text": "={{ $json.slack_summary }}",
+        "otherOptions": {}
+      },
+      "id": "a1f4c2b8-7e31-4d9a-8c52-1b6e4a9d0023",
+      "name": "Post Clean Audit Digest (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        3060,
+        720
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Audit Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Vendor Portfolio (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Compliance Schedule": {
+      "main": [
+        [
+          {
+            "node": "Read Vendor Portfolio (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Vendor Portfolio (Google Sheets)": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Deduplicate Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Deduplicate Domains": {
+      "main": [
+        [
+          {
+            "node": "Split Vendors In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Vendors In Batches": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Portfolio Risk Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Query SubprocRadar API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query SubprocRadar API": {
+      "main": [
+        [
+          {
+            "node": "Score Vendor Risk (Shadow AI & US-Only)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Audit Error Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Vendor Risk (Shadow AI & US-Only)": {
+      "main": [
+        [
+          {
+            "node": "Merge Audited & Error Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Audit Error Row": {
+      "main": [
+        [
+          {
+            "node": "Merge Audited & Error Rows",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Audited & Error Rows": {
+      "main": [
+        [
+          {
+            "node": "Write RoPA Matrix Row (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write RoPA Matrix Row (Google Sheets)": {
+      "main": [
+        [
+          {
+            "node": "Split Vendors In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Portfolio Risk Summary": {
+      "main": [
+        [
+          {
+            "node": "High Risk or Shadow AI Detected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High Risk or Shadow AI Detected?": {
+      "main": [
+        [
+          {
+            "node": "Post Executive Risk Alert (Slack)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Email DPO Compliance Brief (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post Clean Audit Digest (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "SubprocRadar"
+    },
+    {
+      "name": "GDPR"
+    },
+    {
+      "name": "Third-Party Risk"
+    },
+    {
+      "name": "SecOps"
+    }
+  ]
+}
