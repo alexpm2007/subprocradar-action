@@ -1,0 +1,47 @@
+name: 'SubprocRadar Vendor Stack Diff Monitor'
+description: 'Monitor GDPR Article 28 subprocessor additions, AI/LLM stack shifts, and EU/US data-residency changes for B2B SaaS vendors.'
+author: 'SubprocRadar'
+branding:
+  icon: 'shield'
+  color: 'blue'
+inputs:
+  companies:
+    description: 'Comma-separated company slugs to filter (e.g. "openai,anthropic,stripe,figma"). Leave empty for all tracked companies.'
+    required: false
+    default: ''
+  category:
+    description: 'Optional vendor category filter (e.g. "ai_ml", "cloud_infra", "observability").'
+    required: false
+    default: ''
+  since_days:
+    description: 'Lookback window in days (default: 7).'
+    required: false
+    default: '7'
+  api_base_url:
+    description: 'SubprocRadar base URL (default: https://subproc-radar.pages.dev).'
+    required: false
+    default: 'https://subproc-radar.pages.dev'
+  api_key:
+    description: 'Optional SubprocRadar Pro/Scale API key (spr_live_...) for real-time watchlist alerts.'
+    required: false
+    default: ''
+outputs:
+  changes_count:
+    description: 'Number of matching subprocessor diff events found.'
+    value: ${{ steps.monitor.outputs.changes_count }}
+  has_changes:
+    description: 'Whether any matching subprocessor diff events were found ("true" or "false").'
+    value: ${{ steps.monitor.outputs.has_changes }}
+runs:
+  using: 'composite'
+  steps:
+    - name: Run SubprocRadar Diff Monitor
+      id: monitor
+      shell: bash
+      env:
+        INPUT_COMPANIES: ${{ inputs.companies }}
+        INPUT_CATEGORY: ${{ inputs.category }}
+        INPUT_SINCE_DAYS: ${{ inputs.since_days }}
+        INPUT_API_BASE_URL: ${{ inputs.api_base_url }}
+        INPUT_API_KEY: ${{ inputs.api_key }}
+      run: node "${{ github.action_path }}/scripts/github-action-diff-monitor.mjs"
