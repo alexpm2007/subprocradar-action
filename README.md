@@ -4,15 +4,30 @@ Public companion repo for [SubprocRadar](https://subproc-radar.pages.dev): monit
 
 ## GitHub Action
 
+Copy-paste workflow (`.github/workflows/subprocessor-watch.yml`):
+
 ```yaml
-- uses: alexpm2007/subprocradar-action@main
-  with:
-    companies: 'openai,anthropic,stripe'
-    category: 'ai_ml'
-    since_days: '7'
+name: Subprocessor watch
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - id: radar
+        uses: alexpm2007/subprocradar-action@v1.0.0
+        with:
+          companies: 'openai,anthropic,stripe'
+          category: 'ai_ml'
+          since_days: '7'
+      - if: steps.radar.outputs.has_changes == 'true'
+        run: echo "${{ steps.radar.outputs.changes_count }} subprocessor changes found"
 ```
 
-Outputs: `changes_count`, `has_changes`. Optional `api_key` (`spr_live_...`) for real-time watchlist alerts.
+Inputs: `companies`, `category`, `since_days`, `api_base_url`, `api_key` (optional `spr_live_...` for real-time watchlist alerts).
+Outputs: `changes_count`, `has_changes`.
 
 ## n8n templates
 
